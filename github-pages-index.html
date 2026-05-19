@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Staghorn Calculi Infection-Stone Risk Calculator</title>
+    <style>
+      :root { color-scheme: light; font-family: "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: #f7f9fb; color: #172126; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+      main { width: min(720px, 100%); background: #fff; border: 1px solid #d9e2e7; border-radius: 8px; box-shadow: 0 16px 45px rgba(39, 58, 70, 0.11); padding: 26px; }
+      h1 { margin: 0 0 10px; font-size: 1.55rem; line-height: 1.2; }
+      p { margin: 0 0 12px; color: #5c6b73; line-height: 1.55; }
+      a { color: #084c59; font-weight: 700; }
+      .status { margin-top: 16px; padding: 12px 14px; border-radius: 6px; background: #d9eef1; color: #084c59; font-weight: 700; }
+      .error { background: #fff4de; color: #694200; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Staghorn Calculi Infection-Stone Risk Calculator</h1>
+      <p>Loading the publication calculator from the archived static package in this repository.</p>
+      <p>If the page does not load, download the package from <a href="https://github.com/wryccmu/Staghorn-risk-calculator/blob/main/staghorn-risk-calculator-publication.zip">GitHub</a>.</p>
+      <div id="status" class="status">Loading model and interface...</div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" crossorigin="anonymous"></script>
+    <script>
+      const statusEl = document.getElementById("status");
+      const packageUrl = "https://raw.githubusercontent.com/wryccmu/Staghorn-risk-calculator/main/staghorn-risk-calculator-publication.zip";
+
+      function escapeScript(content) {
+        return content.replace(/<\/script/gi, "<\\/script");
+      }
+
+      function fail(message) {
+        statusEl.classList.add("error");
+        statusEl.textContent = message;
+      }
+
+      async function fileText(zip, name) {
+        const file = zip.file(name);
+        if (!file) throw new Error(`Missing ${name} in the publication package.`);
+        return file.async("string");
+      }
+
+      async function boot() {
+        if (!window.JSZip) {
+          fail("Unable to load the ZIP reader library. Please check network access or download the package from GitHub.");
+          return;
+        }
+
+        const response = await fetch(packageUrl, { cache: "no-store" });
+        if (!response.ok) throw new Error(`Unable to download publication package (${response.status}).`);
+
+        const zip = await JSZip.loadAsync(await response.arrayBuffer());
+        const [html, css, modelConfig, appJs] = await Promise.all([
+          fileText(zip, "index.html"),
+          fileText(zip, "styles.css"),
+          fileText(zip, "model-config.js"),
+          fileText(zip, "app.js")
+        ]);
+
+        const parser = new DOMParser();
+        const sourceDoc = parser.parseFromString(html, "text/html");
+        sourceDoc.querySelectorAll('link[rel="stylesheet"], script').forEach((node) => node.remove());
+        const body = sourceDoc.body.innerHTML;
+        const title = sourceDoc.querySelector("title")?.textContent || document.title;
+
+        const rendered = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>${title}</title>
+<style>${css}</style>
+</head>
+<body>
+${body}
+<script>${escapeScript(modelConfig)}<\/script>
+<script>${escapeScript(appJs)}<\/script>
+</body>
+</html>`;
+
+        document.open();
+        document.write(rendered);
+        document.close();
+      }
+
+      boot().catch((error) => {
+        console.error(error);
+        fail(`${error.message} Please use the GitHub package link above or try again later.`);
+      });
+    </script>
+  </body>
+</html>
